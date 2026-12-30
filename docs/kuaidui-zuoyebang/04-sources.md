@@ -54,11 +54,11 @@
 | 项 | 值 |
 |---|---|
 | 地址 | https://github.com/preauthn1/kuaidui-books |
-| 最后提交 | 2026-09-22（`Skip first book image on PDF export`） |
+| 最后提交 | 2026-12-27（`6dc7678 Fix book pipeline end to end: anonymous, full book, no login`，v0.4.0） |
 | 语言 | Python（标准库；PDF 为可选依赖） |
-| 本仓库引用 | 快对 6.98.0 初始化（`/napi/user/antispam`）、`signB` 校验、请求签名、128 字符 RC4 key、响应字段解密、书籍答案接口 `booksearch`、短信登录端点 |
-| 关键文件 | `kuaidui/native.py:11-67`、`bootstrap_cipher.py:12-90`、`bootstrap_native.py:1-83`、`bootstrap.py:14-45`、`codec.py:13-89`、`auth.py:38-97`、`books.py:9-60`、`transport.py:19-135`、`app_profile.json` |
-| 实测证据 | 2026-12-27 本仓库实跑：`initialize()` 成功拿到 10 字节 token；`get_book()` 匿名返回 `errNo 18` |
+| 本仓库引用 | 快对 6.98.0 初始化、`signB` 校验、请求签名、128 字符 RC4 key、`downloadanswer` 整本答案、移动端元信息、`booksearch` 失效结论、短信登录端点 |
+| 关键文件 | `kuaidui/native.py`、`bootstrap_cipher.py`、`bootstrap.py`、`api.py:82-128`（signed_post 双重字段）、`books.py:46-60`（downloadanswer 解密）、`web.py:145-160`（元信息）、`auth.py`、`codec.py`、`transport.py`、`app_profile.json` |
+| 实测证据 | 2026-12-27 上游 v0.4.0 复跑：匿名初始化、整本 18 页出 PDF；本仓库 2026-12-30 复跑：页 0–18 共 19 页直链、元信息 `answerCount=18`、`booksearch` 恒 `errNo 18` |
 | 未引用 | 未复制 `pdf_export.py`、CLI、会话文件格式实现；未使用任何用户会话 |
 
 ## 6. 本仓库自测记录（2026-12-27）
@@ -66,7 +66,10 @@
 | 测试 | 命令要点 | 结果 |
 |---|---|---|
 | 快对 6.98.0 初始化 | 调用 `kuaidui.auth.initialize()`（随机 CUID） | 成功，`vc=1690`，token 长度 10 |
-| 快对 6.98.0 `booksearch` | `BookClient.get_book('cee9bcf902dcb3ba990f58d7b7d82efe')`，无 KDUSS | `SearchError 18`（重试一次相同） |
+| 快对 6.98.0 `booksearch` | `BookClient.get_book(...)`，无 KDUSS | `SearchError 18`（重试一次相同） |
+| 快对 6.98.0 `downloadanswer`（匿名） | `page_url(session, book, 0..18)` | ✅ 19 页全部成功；19 之后 `errNo 1` |
+| 快对 6.98.0 `downloadanswer`（带 KDUSS） | 同上，带登录态 | ⚠️ `errNo 909017 您没有权益，无法下载` |
+| 快对 6.98.0 移动端元信息 | `web.metadata(book)` | ✅ 书名 / `answerCount=18` / 封面 / 上传者 |
 | 作业帮 14.53.0 搜题 | `zyb_search_api.search_bytes(samples/test-question.jpg)` | 成功，数学，2 条匹配，`1+1=2` |
 
 说明：以上测试只使用公开样本与匿名初始化，没有登录任何账号。测试产生的 `cuid` / token 为一次性随机值，未记录在仓库中。
