@@ -70,7 +70,18 @@ sign = core + f"&_t_={t_seconds}&kakorrhaphiophobia={kakor_ms}"
 | 编码 | UTF-8 → Base64，**保留 `=`**，不 URL-safe |
 | 公式 | `H("8&%d*[" + H(token) + "]@" + payload_b64)` |
 | 输出 | `<core>&_t_=<秒>&kakorrhaphiophobia=<毫秒>` |
-| 状态 | 快对 6.98.0 ✅ 握手 / 🧩 请求；作业帮 14.53.0 ✅ 实测（2026-12-27） |
+| 状态 | 快对 6.98.0 ✅ 握手 + `downloadanswer` 实测（2026-12-30）；作业帮 14.53.0 ✅ 实测（2026-12-27） |
+
+**请求体与签名覆盖范围（v0.4.0 修正，`kuaidui/api.py:82-128`）**
+
+| 端点类型 | 签名输入 | body 形状 |
+|---|---|---|
+| 普通参数（`downloadanswer`、登录、`userinfov3` 的 `data`） | 公共参数 + 业务参数 + `nt` | `&k=v…&sign=<core>&_t_=…&kakorrhaphiophobia=…` |
+| 加密字段（`booksearch`、`answeranalysis`） | 公共参数 + `data` + `nt`（**回显字段不参与签名**） | `&k=v…&sign=<core>&_t_=…` + **明文业务字段回显** `&bookId=…&ticket=…` |
+
+- 回显字段必须与 `data` 解密后的明文逐字节一致，否则 `errNo 6`；
+- `_t_` 用服务端时间：从 HTTP `Date` 响应头算偏移（`server_offset`，缓存 600 秒）；
+- `errNo 18` 是软失败，可重试 1–2 次；`1 / 6 / 4000 / 51xx` 为硬失败。
 
 **固定向量**
 
