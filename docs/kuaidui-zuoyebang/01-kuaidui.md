@@ -15,8 +15,8 @@
 | 协议栈 | antispam 握手（变体 DES）→ 请求签名（MD5 拼串）→ RC4 字段加密 |
 | App 公共参数 | `token=1_XPXQH3c5HRPtFHkSwi3sCCURmT25QfxM`、`vc=1690`、`vcname=6.98.0`、`appId=scancode`、`channel=10003e4` |
 | 公共签名盐 | `8&%d*`；`@#AIjd83#@6B`；`@fG2SuLA`；`#G4` |
-| 版本矩阵 | 6.98.0：无账号可完成 antispam 初始化；书籍接口需登录态。5.14.0：整本答案接口已拆解，卡在 token / `nativeGetKey` |
-| 关键结论 | `_t_` 是**秒级 epoch**；`kakorrhaphiophobia` 是**初始化时的 uptime 毫秒**，不是 epoch 毫秒 |
+| 版本矩阵 | 6.98.0（v0.4.0）：**初始化、整本答案、元信息全程匿名可用**；`booksearch` 服务端失效（恒 `errNo 18`） |
+| 关键结论 | `_t_` 是**秒级 epoch**（从 HTTP `Date` 校准）；`kakorrhaphiophobia` 是**初始化时的 uptime 毫秒**；整本答案走 `downloadanswer`，元信息走移动端详情页 |
 | 证据仓库 | `preauthn1/kuaidui-books`（6.98.0）、`junxi8686/kuaidui-downloader`（5.14.0） |
 
 ### 0.1 版本与端点索引
@@ -24,15 +24,15 @@
 | 编号 | 方法 | Host + Path | 鉴权 | 状态 |
 |---|---|---|---|---|
 | [E-KD-01](#e-kd-01-antispam-应用初始化) | POST | `www.kuaiduizuoye.com/napi/user/antispam` | 无 | ✅ 实测 2026-12-27 |
-| [E-KD-02](#e-kd-02-书籍答案booksearch) | POST | `www.kuaiduizuoye.com/search/submit/booksearch` | CUID（+KDUSS） | ⚠️ 部分（2026-12-27 匿名 `errNo 18`） |
+| [E-KD-02](#e-kd-02-书籍答案booksearch) | POST | `www.kuaiduizuoye.com/search/submit/booksearch` | CUID（+KDUSS） | ❌ 失效（2026-12-27/30 恒 `errNo 18`；上游 0.4.0 穷举参数同样 18） |
 | [E-KD-03](#e-kd-03-单题拍照搜题) | POST | `www.kuaiduizuoye.com/picsearch/submit/singlesearch` | CUID（+KDUSS） | 🧩 源码 |
 | [E-KD-04](#e-kd-04-大学版单题搜题) | POST | `www.kuaiduizuoye.com/kdtools/collegesearch/singlesearch` | CUID（+KDUSS） | 🧩 源码 |
-| [E-KD-05](#e-kd-05-发送短信验证码) | POST | `passport.kuaiduizuoye.com/session/submit/tokengettokenv2` | CUID | 🧩 源码 |
-| [E-KD-06](#e-kd-06-短信验证码登录) | POST | `www.kuaiduizuoye.com/session/submit/tokenloginv2` | CUID | 🧩 源码 |
-| [E-KD-07](#e-kd-07-登录态校验) | POST | `www.kuaiduizuoye.com/kdcore/user/userinfov3` | CUID + KDUSS | 🧩 源码 |
-| [E-KD-08](#e-kd-08-整本答案单页-5140) | POST | `www.kuaiduizuoye.com/kdtools/book/downloadanswer` | CUID | ⚠️ 部分（需 antispam token） |
-| [E-KD-09](#e-kd-09-整本答案结构-5140) | POST | `www.kuaiduizuoye.com/kdtools/book/answeranalysis` | CUID | ⚠️ 部分 |
-| [E-KD-10](#e-kd-10-网页端书籍页) | GET | `https://m.kuaiduizuoye.com/bookid<32hex>` | 无 | ✅ 实测（来源所记，2026-11） |
+| [E-KD-05](#e-kd-05-发送短信验证码) | POST | `passport.kuaiduizuoye.com/session/submit/tokengettokenv2` | CUID | ✅ 实测 2026-12-30 |
+| [E-KD-06](#e-kd-06-短信验证码登录) | POST | `www.kuaiduizuoye.com/session/submit/tokenloginv2` | CUID | ✅ 实测 2026-12-30 |
+| [E-KD-07](#e-kd-07-登录态校验) | POST | `www.kuaiduizuoye.com/kdcore/user/userinfov3` | CUID + KDUSS | ✅ 实测 2026-12-30 |
+| [E-KD-08](#e-kd-08-整本答案单页downloadanswer) | POST | `www.kuaiduizuoye.com/kdtools/book/downloadanswer` | 无（匿名） | ✅ 实测 2026-12-30（19 页整本） |
+| [E-KD-09](#e-kd-09-整本答案结构-5140) | POST | `www.kuaiduizuoye.com/kdtools/book/answeranalysis` | CUID | 🧩 源码 |
+| [E-KD-10](#e-kd-10-网页端书籍页) | GET | `https://m.kuaiduizuoye.com/bookid<32hex>` | 无 | ✅ 实测 2026-12-30（元信息） |
 | [E-KD-11](#e-kd-11-frida-桥可选) | GET/POST | `http://127.0.0.1:8710/*` | 本地 | 🧩 源码 |
 
 ---
@@ -301,10 +301,10 @@ host 仍是 `www.kuaiduizuoye.com`。文档以 6.98.0 的 `/napi/user/antispam` 
 | 方法 | `POST` |
 | URL | `https://www.kuaiduizuoye.com/search/submit/booksearch` |
 | App / 版本 | 6.98.0（`vc=1690`） |
-| 鉴权 | `Cookie: cuid=<CUID>`；登录后加 `KDUSS=<session>` |
-| 签名 | SIGN-KD-698；业务字段先 RC4 加密成 `data` |
+| 鉴权 | 匿名 / `Cookie: cuid=<CUID>`（加 `KDUSS` 不改变结果） |
+| 签名 | SIGN-KD-698；业务字段 RC4 成 `data`，**并在 `sign` 之后明文回显一遍** |
 | Content-Type | `application/x-www-form-urlencoded; charset=UTF-8` |
-| 状态 | ⚠️ 部分：2026-12-27 匿名调用返回 `errNo 18`（`网络悲剧啦，再努力试试～`）；签名链路已通，需登录态 |
+| 状态 | ❌ 失效：2026-12-27/30 匿名与登录态均 `errNo 18 网络悲剧啦，再努力试试～`；上游 0.4.0（2026-12-27）穷举参数同样恒 18 |
 
 **参数**
 
@@ -313,7 +313,8 @@ host 仍是 `www.kuaiduizuoye.com`。文档以 6.98.0 的 `/napi/user/antispam` 
 | `data` | body | base64 string | 是 | — | RC4(基础 key) → Base64；明文见下 |
 | 公共参数 | body | string | 是 | §1.1 | 与 `data` 同层 |
 | `nt` | body | string | 是 | `wifi` | — |
-| `sign` | body | string | 是 | — | `<core>&_t_=<秒>&kakorrhaphiophobia=<毫秒>` |
+| `sign` | body | string | 是 | — | SIGN-KD-698（只覆盖 `common + data + nt`） |
+| 业务字段回显 | body（`sign` 之后） | string | 是 | — | `&bookId=..&ticket=..&randStr=..&…`，与 `data` 解密后**逐字节一致**，否则 `errNo 6` |
 
 `data` 明文（**以 `&` 开头，无分隔符**）：
 
@@ -324,33 +325,38 @@ host 仍是 `www.kuaiduizuoye.com`。文档以 6.98.0 的 `/napi/user/antispam` 
 | 字段 | 说明 |
 |---|---|
 | `bookId` | 32 位小写 hex，或 `https://www.kuaiduizuoye.com/bookid<32hex>` 链接 |
-| `ticket` | 可为空串（风控票据，来源 `session.kduss` 之外的设备票据） |
+| `ticket` | 可为空串 |
 | `randStr` | 可为空串 |
 | `isXposed` / `isEmulator` / `isHitDayup` | 固定 `0` |
 | `grade` | 年级，默认 `0` |
 | `resolution` | 设备分辨率，可为空串 |
 
-**构造顺序**（`books.py:35-60`）
+**构造顺序**（v0.4.0 `kuaidui/api.py:82-128`、`kuaidui/books.py:207-220`）
 1. `key = derive_rc4_key(vc, token)`；
-2. 明文按上表顺序（`bookId,ticket,randStr,isXposed,isEmulator,isHitDayup,grade,resolution`）按 `java_encode` 拼接；
-3. `data = base64(rc4(明文, key))`；
-4. 外层表单 = 公共参数 + `data` + `nt`；`sign = sign_parameter_list(外层 k=v 列表, token, _t_, kakor)`；
-5. body = `&` + 编码后的 `k=v&…` + `&sign=<sign>`。
+2. 明文按上表顺序按 `java_encode` 拼接后 `data = base64(rc4(明文, key))`；
+3. `values = 公共参数 + data + nt`；`sign` 的输入只有 `values` 的 `k=v` 列表（**回显字段不参与签名**）；
+4. body = `&` + 编码后的 `values` + `&sign=<sign>` + **明文业务字段回显**；
+5. `_t_` 用**服务端时间**（从 HTTP `Date` 响应头校准），`kakorrhaphiophobia` 用初始化时的单调时钟毫秒。
 
-**响应字段**（6.98.0，`books.py:14-30` 解码后）
+**为什么不是「缺参数」**（上游 0.4.0 README 的穷举记录）
+- 编码：`&` 前缀 / 无前缀 / JSON / 再套一层 Base64 —— 全 18；
+- 字段集：仅 `bookId`、全量八字段、再加 `shumei/ref/referer/from/abtest/pageExtraInfo` —— 全 18；
+- 签名变体：只签 `common+data`（回 6）、业务参数进签名列表（回 18）、两者都签、`data` 参与签名 —— 全 18；
+- 字段顺序：四组参数共 24 种排列 —— 全 18；
+- 双重编码：加密进 `data` 后再明文回显（回 6 说明一致性校验生效）—— 仍 18；
+- 请求头：加 `zyb-cuid/zyb-did/zyb-adid/x-zyb-trace-id` —— 仍 18；
+- 新会话、换版本号、换密钥派生 —— 全 18。
+- 同一套签名打 `downloadanswer` / `answeranalysis` / `userinfov3` 都正常，说明签名层无误，卡点在业务层。
+- 反证：完全不带 `data` 回 `errNo 4000 need encrypted data`；签名与字段不一致回 `errNo 6 anti spam sign error`。
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `errNo` / `errno` | int | `0` 成功 |
-| `data` | string / object | 字符串时先 `Base64→RC4→JSON` |
-| `name` / `primaryName` / `subName` | string | 书名（RC4 字段） |
-| `cover` / `shareCover` / `originCover` | string | 封面 URL（RC4 字段） |
-| `answerList[]` | array | 答案页资源；元素含 `origin`（原图 URL，**明文**）、`thumbnail`、`w`、`h` |
-| `pageList[]` | array | 含 `thumbnail`、`url`、`locs`、`tids`（后两者 RC4 字段） |
-| `answerListTotal` | int | 样本为 0，**不可**替代 `answerList.length` |
+**结论**：`booksearch` 目前对所有格式正确的请求都回 `errNo 18`，**不是缺参数**。
+元信息改走 E-KD-10（移动端详情页，无签名）；答案图片走 E-KD-08（`downloadanswer`，匿名可用）。
+`books._search_metadata()` 保留，服务端修好后可切回。
 
-**备注**：样本返回 161 条不重复原图 URL；`answerList[].origin` 在验收样本中是明文。
-来源：`preauthn1/kuaidui-books README.md:84-115`、`kuaidui/books.py:14-60`。
+**响应字段**（理论上仍是 `name / primaryName / subName / cover / shareCover / originCover /
+answerList[] / pageList[] / answerListTotal`，`data` 字符串先 `Base64→RC4→JSON`；无成功样本）
+来源：`preauthn1/kuaidui-books README.md`（v0.4.0）、`kuaidui/books.py:207-220`、`kuaidui/api.py:82-128`。
+
 
 ---
 
@@ -486,41 +492,72 @@ host 仍是 `www.kuaiduizuoye.com`。文档以 6.98.0 的 `/napi/user/antispam` 
 
 ---
 
-### E-KD-08 整本答案单页（5.14.0）
+### E-KD-08 整本答案单页（downloadanswer）
 
 | 项 | 值 |
 |---|---|
 | 方法 | `POST` |
 | URL | `https://www.kuaiduizuoye.com/kdtools/book/downloadanswer` |
-| App / 版本 | 5.14.0（`vc=5140`；测试样本 vc=660） |
-| 鉴权 | 匿名（**不要登录**；报错从未出现 `USER_NOT_LOGIN`） |
-| 签名 | SIGN-KD-514（见 [03-signatures.md](03-signatures.md#sign-kd-514-快对-5140-请求签名)） |
-| Content-Type | `application/x-www-form-urlencoded` |
-| 状态 | ⚠️ 部分：签名链路 100% 通，响应 `imageUrl` 需 `nativeGetKey` 派生的 RC4 密钥 |
+| App / 版本 | 6.98.0（`vc=1690`，主）；5.14.0（`vc=5140`）兼容 |
+| 鉴权 | 匿名可用（**不要带登录态**；带 KDUSS 可能回 `errNo 909017 您没有权益，无法下载`） |
+| 签名 | SIGN-KD-698（6.98.0）；5.14.0 用 SIGN-KD-514 |
+| Content-Type | `application/x-www-form-urlencoded; charset=UTF-8` |
+| 状态 | ✅ 实测（2026-12-30：页 0–18 全部取到直链，共 19 页） |
 
-**参数**
+**参数（6.98.0）**
 
 | 名称 | 位置 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|---|
-| `bookId` | query + body | string(32hex) | 是 | — | 同时出现在 query 与 body；服务端两者都收 |
-| `pageNo` | query + body | int | 是 | — | **0 基**页码 |
-| `appId` | query/body | string | 是 | `scancode` | 仅此值被 antispam 登记 |
-| `cuid` | query/body | string | 是 | — | 公共参数 |
-| `_t_` | query | int | 是 | — | 秒级 epoch |
-| `kakorrhaphiophobia` | query | int | 是 | — | **开机以来毫秒**（uptime） |
-| `sign` | query | string | 是 | — | `<core>&_t_=<秒>&kakorrhaphiophobia=<毫秒>`（query 里因此出现两份 `_t_` / `kakorrhaphiophobia`） |
+| `bookId` | body | string(32hex) | 是 | — | 32 位小写 hex |
+| `pageNo` | body | int | 是 | — | **0 基**页码；越界返回 `errNo 1` |
+| 公共参数 | body | string | 是 | §1.1 | 与业务字段同层 |
+| `nt` | body | string | 是 | `wifi` | — |
+| `sign` | body | string | 是 | — | SIGN-KD-698；业务字段**直接进签名列表**，不加密、不放进 `data` |
+
+**请求体形状**（v0.4.0 `kuaidui/api.py:82-128`）
+
+```
+&<common…>&bookId=<32hex>&pageNo=<n>&nt=wifi&sign=<core>&_t_=<秒>&kakorrhaphiophobia=<毫秒>
+```
 
 **响应**
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `errNo` | int | `0` 成功 |
-| `data.imageUrl` | string | RC4 密文的原图直链；解密后形如 `https://kd-book.cdnjtzy.com/scanimg/scan_<32hex>.jpg` |
+| `errNo` | int | `0` 成功；`1` 已到最后一页之后；`18` 软失败（可重试） |
+| `data.imageUrl` | string | Base64(RC4(https 直链, 128 字符 key)) |
+| 解密后 | string | `https://kd-book.cdnjtzy.com/scanimg/scan_<32hex>.jpg` |
 
-**错误码**：见 E-KD-01；另实测 `5103` 无签名、`6` 无 token、`5112 client time too old`（`kakorrhaphiophobia` 用错成 epoch 毫秒时）。
+**解密**（`kuaidui/books.py:46-60`）
 
-**备注**：未拿到 `errNo=0` 的独立样本，`imageUrl` 字段来自反编译（`BookDownloadAnswer.java:4`）。
-证据：`junxi8686/kuaidui-downloader app/REVERSE.md:30-105, 743-768`。
+```
+key = CRYPTO-KD-RC4KEY(vc="1690", token)
+url = rc4(base64.b64decode(imageUrl), key).decode("utf-8")
+```
+
+**固定向量 / 实测样本**
+
+| 项 | 值 |
+|---|---|
+| `bookId` | `cee9bcf902dcb3ba990f58d7b7d82efe` |
+| `pageNo=0` 解密后 | `https://kd-book.cdnjtzy.com/scanimg/scan_a2cfaff54abb31e355ab3dfdf63c751c.jpg` |
+| `pageNo=18` 解密后 | `https://kd-book.cdnjtzy.com/scanimg/scan_14486cfc79757b75cc570b87fb53b132.jpg` |
+| 页数探测 | 0–18 均成功，19 之后 `errNo 1` → 19 页；元信息 `answerCount=18`（首张为上传者署名页，客户端默认跳过） |
+
+**错误码**
+
+| 码 | 文案 | 含义 |
+|---|---|---|
+| `1` | — | 页码越界（正常终止条件） |
+| `6` | `get antispam token fail` / `anti spam sign error` | token 失效或签名与字段不一致 |
+| `18` | `网络悲剧啦，再努力试试～` | 软失败，重试 1–2 次 |
+| `3` | — | 匿名会话过期，重新初始化即可 |
+| `909017` | `您没有权益，无法下载` | **登录态账号无权益**；匿名请求不受影响 |
+
+**5.14.0 备注**：旧版本同样走该接口，`bookId`/`pageNo` 同时出现在 query 与 body；
+当时 `imageUrl` 由 `nativeGetKey` 派生 RC4 密钥，现已由 6.98.0 的 128 字符 key 统一（本节为准）。
+证据：`preauthn1/kuaidui-books kuaidui/books.py:46-60`、`kuaidui/api.py:82-128`；
+`junxi8686/kuaidui-downloader app/REVERSE.md:30-105, 743-768`。
 
 ---
 
@@ -549,12 +586,30 @@ host 仍是 `www.kuaiduizuoye.com`。文档以 6.98.0 的 `/napi/user/antispam` 
 | URL | `https://m.kuaiduizuoye.com/bookid<32hex>` |
 | 鉴权 | 无 |
 | 签名 | 无 |
-| 状态 | ✅ 实测（来源仓库 2026-11，20 本书复现） |
+| 状态 | ✅ 实测（2026-12-30 元信息；2026-11 网页端 20 本书复现） |
 
-**说明**：服务端每本只下发**前 3 页**答案原图（`oriAnswers` 3 条，`answerCount` 才是全书页数）。
-页面数据在 `window.__NUXT__` 里；Nuxt 会把长字符串提成形参，解析时要先还原形参表与实参表。
-无 UA 请求会返回 `"OK"`（反爬）。图片经 CDN 缩放参数 `?x-oss-process=image/resize,w_<宽度>` 取不同分辨率。
-证据：`junxi8686/kuaidui-downloader README.md:15-70`、`extension/src/lib.js`。
+**说明**：`booksearch` 失效后，**书籍元信息从这里取**（v0.4.0 的默认路径）。页面数据在
+`window.__NUXT__` 里，Nuxt 会把长字符串提成形参，解析时要先还原形参表与实参表；无 UA 请求回 `"OK"`。
+
+**元信息字段**（`kuaidui/web.py:145-160`，实测样本）
+
+| 字段 | 说明 |
+|---|---|
+| `isExist` | 0/1，书是否存在 |
+| `isOnline` | 是否在线可读 |
+| `bookType` | 书籍类型 |
+| `bookId` | 32 位 hex |
+| `name` | 书名，例：`2026年湘教考苑中考总复习初中语文全册课标版` |
+| `subject` / `grade` / `term` / `version` | 学科 / 年级 / 学期 / 版本 |
+| `cover` | 封面 URL |
+| `doCount` | 使用/作答次数 |
+| `upUname` | 上传者 |
+| `answerCount` | 权威页数（样本 18；为 0 表示未上传答案，不代表请求失败） |
+| `hasAnswer` | 是否有答案 |
+
+**能力边界**：网页只下发**前 3 页**答案原图（`oriAnswers` 恒 3 条）；整本图片必须走 E-KD-08。
+图片 CDN 缩放参数：`?x-oss-process=image/resize,w_<宽度>`。
+证据：`preauthn1/kuaidui-books kuaidui/web.py:39-160`；`junxi8686/kuaidui-downloader README.md:15-70`。
 
 ---
 
@@ -588,8 +643,12 @@ host 仍是 `www.kuaiduizuoye.com`。文档以 6.98.0 的 `/napi/user/antispam` 
 |---|---|---|
 | `0` | 成功 | — |
 | `6` | `get antispam token fail` / `antispam sign error` | 无 token / 网关签名错 |
+| `1` | — | `downloadanswer` 页码越界（正常终止） |
+| `3` | — | 匿名会话过期，重新初始化 |
 | `7` | `antispam data error` | `signA` 解码失败 |
-| `18` | `网络悲剧啦，再努力试试～` | 2026-12-27 匿名 `booksearch` 实测 |
+| `18` | `网络悲剧啦，再努力试试～` | `booksearch` 恒 18；软失败可重试 |
+| `4000` | `need encrypted data` | `booksearch` 缺 `data` |
+| `909017` | `您没有权益，无法下载` | `downloadanswer` 带登录态但账号无权益；匿名不受影响 |
 | `5103` | `user params lack sign key words` | 缺 `sign` |
 | `5109` | `cuid is empty` | 缺 `cuid` |
 | `5110` | `lack time param: _t_` | 缺 `_t_` |
@@ -602,8 +661,10 @@ host 仍是 `www.kuaiduizuoye.com`。文档以 6.98.0 的 `/napi/user/antispam` 
 
 | 项 | 现状 | 已排除 |
 |---|---|---|
-| `nativeGetKey`（5.14.0 响应 RC4 密钥） | ⚠️ 未解 | 1152 个 `.rodata` 候选、150MB 堆内存字符串、md5/原文+salt+vc 组合全部不中 |
-| `booksearch` 匿名 | ⚠️ 需登录 | 2026-12-27 匿名 `errNo 18`；初始化本身成功 |
+| `nativeGetKey`（5.14.0 响应 RC4 密钥） | ✅ 6.98.0 已由 128 字符 key 取代 | 1152 个 `.rodata` 候选、150MB 堆内存字符串、md5/原文+salt+vc 组合全部不中 |
+| `booksearch` 元信息 | ❌ 服务端失效 | 上游 0.4.0 穷举编码/字段集/签名变体/顺序/头/版本，全部 `errNo 18`；同签名打其他接口正常 → **不是缺参数** |
+| 书籍元信息替代 | ✅ E-KD-10 移动端详情页（无签名） | — |
+| 整本答案 | ✅ E-KD-08 `downloadanswer` 匿名逐页 | 2026-12-30 实测 0–18 页共 19 页 |
 | 单题搜题匹配正确性 | ⚠️ 未验收 | 源码作者的 README 明确标注 |
 | 5.14.0 `nativeSetToken` | ✅ 已解（6.98.0 等价实现） | 10 字节 token 来自 `signB[12:22]`，不是算出来的 |
 
@@ -618,7 +679,10 @@ host 仍是 `www.kuaiduizuoye.com`。文档以 6.98.0 的 `/napi/user/antispam` 
 | 日期 | 项 | 结果 |
 |---|---|---|
 | 2026-12-30 | 短信登录（`18674211622`）→ `kduss`（len 64）→ 会话校验 `E-KD-07` | ✅ `check_session=True`；存档复用后同样通过 |
-| 2026-12-30 | 6.98.0 `booksearch`（E-KD-02，**带 KDUSS**） | ⚠️ 仍 `errNo 18`（`网络悲剧啦，再努力试试～`），与是否登录无关 |
+| 2026-12-30 | 6.98.0 `booksearch`（E-KD-02，**带 KDUSS**） | ❌ 仍 `errNo 18`（`网络悲剧啦，再努力试试～`），与是否登录无关 |
+| 2026-12-30 | 6.98.0 `downloadanswer`（E-KD-08，匿名） | ✅ 页 0–18 全部返回 CDN 直链；页数探测 19；`page 19 → errNo 1` |
+| 2026-12-30 | 6.98.0 `downloadanswer`（带 KDUSS） | ⚠️ `errNo 909017 您没有权益，无法下载`（登录态账号无权益；匿名正常） |
+| 2026-12-30 | 上游 v0.4.0（commit `6dc7678`）复跑 | ✅ 网页元信息 `name=2026年湘教考苑…`、`answerCount=18`；`downloadanswer` 页 0 直链；页数 19 |
 | 2026-12-30 | 发送短信频率 | ⚠️ 短时间重复发送返回 `errNo 21028 发送频率过快，请稍后再试`；验证码 5 分钟有效、用后即废（`21026 验证码已被使用`） |
 | 2026-12-27 | 6.98.0 匿名 `initialize()`（E-KD-01 + SIGN-KD-INIT） | ✅ 成功，`vc=1690`，token 长度 10 |
 | 2026-12-27 | 6.98.0 `booksearch`（E-KD-02，无 KDUSS） | ⚠️ `errNo 18`（重试一次同样） |
