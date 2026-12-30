@@ -11,6 +11,9 @@
 | [02-zuoyebang.md](02-zuoyebang.md) | 作业帮 14.53.0（主）/ 14.47.2 / 14.21.0：公共参数、请求头、握手、签名、响应解密、12 个端点卡片、错误码 |
 | [03-signatures.md](03-signatures.md) | 算法登记表、6 个签名块、变体 DES 与 wire 编码、RC4 密钥派生、固定向量、排错清单 |
 | [04-sources.md](04-sources.md) | 5 个上游仓库的最后提交、关键文件行号、引用边界、本仓库 2026-12-27 自测记录 |
+| [`scripts/live_kuaidui.py`](../../scripts/live_kuaidui.py) | 快对实测：初始化、短信登录、会话校验、书籍答案（支持登录存档复用） |
+| [`scripts/live_zuoyebang.py`](../../scripts/live_zuoyebang.py) | 作业帮实测：握手、搜题、短信登录、续期、用户信息（支持登录存档复用） |
+| [`scripts/README.md`](../../scripts/README.md) | 三个实测脚本的用法与 2026-12-30 结果 |
 
 ## 产品对照
 
