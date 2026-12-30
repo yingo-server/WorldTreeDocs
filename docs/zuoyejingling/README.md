@@ -8,6 +8,8 @@
 |---|---|
 | [01-zuoyejingling.md](01-zuoyejingling.md) | v5 API（主）+ 2020 微信小程序 API（备查）：公共头、MD5 签名、AES-CBC 解密、9 个端点卡片、错误码、卡点、复验记录 |
 | [02-sources.md](02-sources.md) | 唯一上游仓库 `hewguo/newzyjl` 的引用边界与 2026-12-27 复验记录 |
+| [`scripts/live_zuoyejingling.py`](../../scripts/live_zuoyejingling.py) | 实测脚本：详情 / 分组 / 搜索 / 答案（支持 `--cookie` 登录态） |
+| [`scripts/README.md`](../../scripts/README.md) | 三个实测脚本的用法与结果 |
 
 ## 速查
 
