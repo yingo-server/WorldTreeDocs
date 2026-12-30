@@ -26,6 +26,11 @@
   错误码 / 证据出处 / 实测状态。模板见 [`docs/STANDARD.md`](docs/STANDARD.md)。
 - **统一的签名块**：输入、排序规则、拼接、编码、摘要、公式、固定向量、失效条件，一项不缺。
   这是相对 [`GoldHouseDocs`](https://github.com/yingo-server/GoldHouseDocs) 更标准的部分。
+- **每篇文档都有对应实测脚本**：[`scripts/`](scripts/README.md)
+  - `live_kuaidui.py`（快对：初始化 / 短信登录 / 会话校验 / 书籍答案）
+  - `live_zuoyebang.py`（作业帮：握手 / 搜题 / 短信登录 / 续期 / 用户信息）
+  - `live_zuoyejingling.py`（作业精灵：详情 / 分组 / 搜索 / 答案）
+  - 三个脚本都支持 `--session` 存档并复用登录态；2026-12-30 已实测快对与作业帮的短信登录。
 - **所有结论都带证据等级**：`✅ 实测`、`🧩 源码`、`⚠️ 部分`、`❌ 失效`，并标注来源仓库 + `file:line`。
 - **2026-12-27 复验**（本机实跑）：
   - 作业帮 14.53.0：`samples/test-question.jpg` 走完握手 → 签名 → 搜索 → 多层 RC4 解密，返回
