@@ -35,8 +35,8 @@
 - **2026-12-27 复验**（本机实跑）：
   - 作业帮 14.53.0：`samples/test-question.jpg` 走完握手 → 签名 → 搜索 → 多层 RC4 解密，返回
     `subject=数学`、`2` 条匹配、`1+1=2`。
-  - 快对 6.98.0：匿名 `/napi/user/antispam` 握手成功拿到 10 字节 native token；随后
-    `/search/submit/booksearch` 匿名返回 `errNo 18`（该接口目前需登录态）。
+  - 快对 6.98.0：匿名握手成功；`/kdtools/book/downloadanswer` 匿名取到整本 0–18 页共 19 页直链；
+    移动端详情页拿到元信息；`/search/submit/booksearch` 恒 `errNo 18`（上游 v0.4.0 穷举确认服务端失效，**不是缺参数**）。
   - 作业精灵：`/api/v5/book/detail/{id}` 与 `/api/v5/search/onlybookgroupby` 解密后 `code=0`；
     `/api/v5/search/onlybook/v3`、`/api/v5/book/answer_v2/{id}/0` 返回 `code=1 请先登录`。
 - **快速导航**：
