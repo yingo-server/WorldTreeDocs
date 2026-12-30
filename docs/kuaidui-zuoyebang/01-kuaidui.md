@@ -617,7 +617,12 @@ host 仍是 `www.kuaiduizuoye.com`。文档以 6.98.0 的 `/napi/user/antispam` 
 
 | 日期 | 项 | 结果 |
 |---|---|---|
+| 2026-12-30 | 短信登录（`18674211622`）→ `kduss`（len 64）→ 会话校验 `E-KD-07` | ✅ `check_session=True`；存档复用后同样通过 |
+| 2026-12-30 | 6.98.0 `booksearch`（E-KD-02，**带 KDUSS**） | ⚠️ 仍 `errNo 18`（`网络悲剧啦，再努力试试～`），与是否登录无关 |
+| 2026-12-30 | 发送短信频率 | ⚠️ 短时间重复发送返回 `errNo 21028 发送频率过快，请稍后再试`；验证码 5 分钟有效、用后即废（`21026 验证码已被使用`） |
 | 2026-12-27 | 6.98.0 匿名 `initialize()`（E-KD-01 + SIGN-KD-INIT） | ✅ 成功，`vc=1690`，token 长度 10 |
 | 2026-12-27 | 6.98.0 `booksearch`（E-KD-02，无 KDUSS） | ⚠️ `errNo 18`（重试一次同样） |
 | 2026-11-21 | 5.14.0 真机抓包：签名公式、`_t_`、`kakorrhaphiophobia` | ✅ 与真机请求逐字节一致 |
 | 2026-09-22 | 6.98.0 登录后书籍查询 161 条资源 | ✅（来源仓库私有环境） |
+
+实测脚本：[`scripts/live_kuaidui.py`](../../scripts/live_kuaidui.py)。用法见 [scripts/README.md](../../scripts/README.md)。
