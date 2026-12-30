@@ -29,9 +29,15 @@ python3 scripts/live_kuaidui.py --send-sms --phone 18674211622 \
 # 手动给验证码
 python3 scripts/live_kuaidui.py --send-sms --phone 18674211622 --code 1234 --session /tmp/kd_session.json
 
-# 复用登录存档（不重新登录），并测书籍答案
+# 整本答案：匿名取第 N 页 + 页数探测
+python3 scripts/live_kuaidui.py --book <32hex> --page 0 --count
+
+# 复用登录存档（不重新登录），并测会话
 python3 scripts/live_kuaidui.py --session /tmp/kd_session.json --book <32hex>
 ```
+
+> 注意：`downloadanswer` 请**匿名**调用。带登录态（KDUSS）且账号无权益时返回
+> `errNo 909017 您没有权益，无法下载`；匿名请求正常。`--session` 只用于验证登录态本身。
 
 ### 作业帮
 
@@ -72,7 +78,7 @@ python3 scripts/live_zuoyejingling.py --cookie 'WrQz_f8d5_saltkey=…; WrQz_f8d5
 | 脚本 | 结果 |
 |---|---|
 | `live_zuoyebang.py` | 握手 ✅、搜题 ✅（数学 / 2 条 / 解密 2 页）、手机号状态 ✅、短信登录 ✅（ZYBUSS 64）、续期 ✅、用户信息 ✅、存档复用 ✅ |
-| `live_kuaidui.py` | 初始化 ✅（token 10）、存档复用 + 会话校验 ✅、书籍答案 ⚠️ `errNo 18`（登录态下仍返回）；短信发送触发 `errNo 21028 发送频率过快`，改用存档完成登录态验证 |
+| `live_kuaidui.py` | 初始化 ✅；`booksearch` ❌ `errNo 18`（上游 0.4.0 穷举确认服务端失效，非缺参数）；`downloadanswer` 匿名 ✅ 0–18 页共 19 页、19 之后 `errNo 1`；带 KDUSS ⚠️ `errNo 909017`；存档复用 + 会话校验 ✅；短信发送曾触发 `21028 发送频率过快` |
 | `live_zuoyejingling.py` | 书目详情 ✅、分组搜索 ✅（11 组）、书名搜索 / 答案 ⚠️ `code=1 请先登录` |
 
 ## 注意
