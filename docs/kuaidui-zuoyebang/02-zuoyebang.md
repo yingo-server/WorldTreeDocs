@@ -28,11 +28,11 @@
 | [E-ZYB-02](#e-zyb-02-单题图片搜题) | POST | `aisearch.zuoyebang.com/search/submit/single` | 无（设备 token 即可） | ✅ 实测 2026-12-27 |
 | [E-ZYB-03](#e-zyb-03-整页搜题whole) | POST | `aisearch.zuoyebang.com/search/submit/whole` | 无 | 🧩 源码（Folio） |
 | [E-ZYB-04](#e-zyb-04-设备注册) | POST | `resourceserver.zybang.com/userident/user/getdid` | 无 | 🧩 源码（Folio） |
-| [E-ZYB-05](#e-zyb-05-手机号状态) | POST | `passport.zybang.com/session/submit/checkphonestatus` | 无 | 🧩 源码（Folio） |
-| [E-ZYB-06](#e-zyb-06-发送短信) | POST | `passport.zybang.com/session/submit/tokenlogintoken` | 无 | 🧩 源码（Folio） |
-| [E-ZYB-07](#e-zyb-07-短信登录) | POST | `passport.zybang.com/session/submit/tokenlogin` | 无 | 🧩 源码（Folio） |
-| [E-ZYB-08](#e-zyb-08-登录续期) | POST | `passport.zybang.com/session/submit/relogin` | `Cookie: ZYBUSS` | 🧩 源码（Folio） |
-| [E-ZYB-09](#e-zyb-09-用户信息) | POST | `napi.zybang.com/napi/user/userinfo` | `Cookie: ZYBUSS` | 🧩 源码（Folio） |
+| [E-ZYB-05](#e-zyb-05-手机号状态) | POST | `passport.zybang.com/session/submit/checkphonestatus` | 无 | ✅ 实测 2026-12-30 |
+| [E-ZYB-06](#e-zyb-06-发送短信) | POST | `passport.zybang.com/session/submit/tokenlogintoken` | 无 | ✅ 实测 2026-12-30 |
+| [E-ZYB-07](#e-zyb-07-短信登录) | POST | `passport.zybang.com/session/submit/tokenlogin` | 无 | ✅ 实测 2026-12-30 |
+| [E-ZYB-08](#e-zyb-08-登录续期) | POST | `passport.zybang.com/session/submit/relogin` | `Cookie: ZYBUSS` | ✅ 实测 2026-12-30 |
+| [E-ZYB-09](#e-zyb-09-用户信息) | POST | `napi.zybang.com/napi/user/userinfo` | `Cookie: ZYBUSS` | ✅ 实测 2026-12-30 |
 | [E-ZYB-10](#e-zyb-10-搜题实验配置) | POST | `napi.zybang.com/napiv2/stat/appconfig` | 无 | 🧩 源码（Folio） |
 | [E-ZYB-11](#e-zyb-11-实验分流) | POST | `abtest.zuoyebang.com/abengine/api/client` | 无 | 🧩 源码（Folio） |
 | [E-ZYB-12](#e-zyb-12-unidbg-签名服务第三方) | GET | `http://127.0.0.1:<port>/api/baseutil/*` | 本地 | 🧩 源码（tiamix） |
@@ -364,7 +364,7 @@ curl -X POST 'https://pluto.zuoyebang.com/pluto/app/antispam' \
 | URL | `https://passport.zybang.com/session/submit/checkphonestatus` |
 | App / 版本 | 14.47.2（Folio） |
 | 签名 | 需要 |
-| 状态 | 🧩 源码（`ZybApi.kt:51-52`） |
+| 状态 | ✅ 实测（2026-12-30）+ 🧩 源码（`ZybApi.kt:51-52`） |
 
 **参数**：`phone`（`ZybCrypto.encodePhone` 自定义字母表 Base64，`ZybCrypto.kt:16,54-59`）。
 **响应**：`data` 为状态对象。
@@ -379,7 +379,7 @@ curl -X POST 'https://pluto.zuoyebang.com/pluto/app/antispam' \
 | URL | `https://passport.zybang.com/session/submit/tokenlogintoken` |
 | App / 版本 | 14.47.2（Folio） |
 | 签名 | 需要 |
-| 状态 | 🧩 源码（`ZybApi.kt:54-58`） |
+| 状态 | ✅ 实测（2026-12-30）+ 🧩 源码（`ZybApi.kt:54-58`） |
 
 **参数**
 
@@ -402,7 +402,7 @@ curl -X POST 'https://pluto.zuoyebang.com/pluto/app/antispam' \
 | URL | `https://passport.zybang.com/session/submit/tokenlogin` |
 | App / 版本 | 14.47.2（Folio） |
 | 签名 | 需要 |
-| 状态 | 🧩 源码（`ZybApi.kt:60-68`） |
+| 状态 | ✅ 实测（2026-12-30）+ 🧩 源码（`ZybApi.kt:60-68`） |
 
 **参数**：`phone`（编码后）、`randtoken`（验证码）、`division=1`、`fr=""`、`ticket=""`、
 `randstr=""`、`yongsterStatus=0`。
@@ -419,7 +419,7 @@ curl -X POST 'https://pluto.zuoyebang.com/pluto/app/antispam' \
 | App / 版本 | 14.47.2（Folio） |
 | 鉴权 | `Cookie: ZYBUSS` |
 | 签名 | 需要 |
-| 状态 | 🧩 源码（`ZybApi.kt:70-74`） |
+| 状态 | ✅ 实测（2026-12-30）+ 🧩 源码（`ZybApi.kt:70-74`） |
 
 **响应**：`data.zybuss`（新的登录凭证）。无 ZYBUSS 时客户端直接报 `ApiException(3, "请先登录")`。
 
@@ -434,7 +434,7 @@ curl -X POST 'https://pluto.zuoyebang.com/pluto/app/antispam' \
 | App / 版本 | 14.47.2（Folio） |
 | 鉴权 | `Cookie: ZYBUSS` |
 | 签名 | 需要 |
-| 状态 | 🧩 源码（`ZybApi.kt:76-77`） |
+| 状态 | ✅ 实测（2026-12-30）+ 🧩 源码（`ZybApi.kt:76-77`） |
 
 **响应**：`data.user.uid` 等字段，供 E-ZYB-11 使用。
 
@@ -524,7 +524,11 @@ curl -X POST 'https://pluto.zuoyebang.com/pluto/app/antispam' \
 
 | 日期 | 项 | 结果 |
 |---|---|---|
+| 2026-12-30 | 14.47.2 短信登录全链路：E-ZYB-05 → 06 → 07 → 08 → 09（手机号 `18674211622`） | ✅ 手机号状态 `errNo=0`；短信到达；`ZYBUSS` len 64；续期 `errNo=0`；用户信息 `errNo=0`（`user/medalList/vip/schoolStatus/vipStatus/…`） |
+| 2026-12-30 | 登录存档复用（`--session`） | ✅ 直接读 `ZYBUSS` 后复验续期 + 用户信息，无需重发短信 |
 | 2026-12-27 | 14.53.0 单题搜题（E-ZYB-01 + E-ZYB-02），样本 `samples/test-question.jpg` | ✅ `errNo=0`，数学，2 条匹配，答案 `1+1=2` |
 | 2026-09-18 | 14.53.0 单题搜题全链路 | ✅ 来源仓库实跑记录 |
 | 2026-10-11 | 14.47.2 客户端源码（Folio）登录/整页搜题/设备注册 | 🧩 仅源码，未见运行记录 |
 | 2026-05-11 | 14.21.0 unidbg 签名服务 | 🧩 源码 + 单元测试 |
+
+实测脚本：[`scripts/live_zuoyebang.py`](../../scripts/live_zuoyebang.py)。用法见 [scripts/README.md](../../scripts/README.md)。
