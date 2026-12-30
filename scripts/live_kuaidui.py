@@ -165,6 +165,23 @@ def book_search(session: dict, kduss: str | None, book_id: str) -> dict:
     return request(session, HOST, "/search/submit/booksearch", {"data": data}, kduss=kduss)
 
 
+def page_url(session: dict, kduss: str | None, book_id: str, page_no: int) -> str:
+    """新版 0.4.0 管道：/kdtools/book/downloadanswer（匿名可用）。
+
+    业务字段直接进签名列表（不加密），响应 imageUrl 用 128 字符 RC4 key 解密。
+    """
+    # 注意：带 KDUSS 且账号无权益会返回 errNo 909017；downloadanswer 一律匿名调用。
+    r = request(session, HOST, "/kdtools/book/downloadanswer",
+                {"bookId": book_id, "pageNo": str(page_no)}, kduss=None)
+    data = r["data"]
+    enc = data.get("imageUrl") if isinstance(data, dict) else None
+    if not enc:
+        raise RuntimeError(f"no imageUrl: {str(data)[:120]}")
+    key = wt.rc4_key(VC, session["token"])
+    url = wt.rc4(base64.b64decode(enc), key).decode("utf-8", "replace")
+    return url
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="快对 6.98.0 实测脚本")
     ap.add_argument("--send-sms", action="store_true", help="发送短信验证码")
@@ -177,6 +194,8 @@ def main() -> int:
     ap.add_argument("--sms-timeout", type=int, default=120)
     ap.add_argument("--session", help="保存/读取会话 JSON")
     ap.add_argument("--book", help="书籍 32 位 hex（booksearch 实测）")
+    ap.add_argument("--page", type=int, help="整本答案页码（0 基，走 /kdtools/book/downloadanswer）")
+    ap.add_argument("--count", action="store_true", help="探测整本答案页数")
     args = ap.parse_args()
 
     ok = True
@@ -259,6 +278,44 @@ def main() -> int:
                 print(f"    ✅ name={data.get('name')} answerList={len(data.get('answerList', []))}")
             else:
                 print(f"    ✅ data={str(data)[:120]}")
+        except Exception as exc:
+            print(f"    ⚠️ {exc}")
+
+    if args.book and args.page is not None:
+        print(f"[7] 整本答案第 {args.page} 页（E-KD-08）...")
+        try:
+            url = page_url(session, kduss, args.book, args.page)
+            print(f"    ✅ {url}")
+        except Exception as exc:
+            print(f"    ❌ {exc}")
+            ok = False
+
+    if args.book and args.count:
+        print("[8] 整本页数探测（E-KD-08，匿名）...")
+        try:
+            def has_page(n):
+                try:
+                    page_url(session, kduss, args.book, n)
+                    return True
+                except Exception as exc:
+                    if str(exc).startswith("errNo=1 "):
+                        return False
+                    raise
+            low = 0
+            for probe in (0, 1, 2, 3, 6, 10, 15, 20, 30, 40, 60, 80, 100, 150, 200):
+                if not has_page(probe):
+                    break
+                low = probe
+            high = low
+            while has_page(high):
+                low, high = high, high * 2 or 1
+            while high - low > 1:
+                mid = (low + high) // 2
+                if has_page(mid):
+                    low = mid
+                else:
+                    high = mid
+            print(f"    ✅ 最后可访问页索引={low}，页数={low + 1}")
         except Exception as exc:
             print(f"    ⚠️ {exc}")
 
