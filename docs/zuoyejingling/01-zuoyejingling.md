@@ -445,3 +445,6 @@ sign = md5hex("/api/weixin" + path_after_host + "wxghy56@ue7y$r" + str(time_ms))
 | 2026-12-27 | E-ZYJL-03 `onlybook/v3?page=1&word=实验班` | ⚠️ `code=1 请先登录` |
 | 2026-12-27 | E-ZYJL-04 `answer_v2/344435/0` | ⚠️ `code=1 请先登录` |
 | 2026-12-27 | `/api/v5/app/config`（探测） | ❌ HTTP 404（未收录为端点） |
+| 2026-12-30 | 用 `scripts/live_zuoyejingling.py` 复跑 01/02/03/04 | 与 12-27 一致：01 ✅、02 ✅（11 组）、03/04 ⚠️ `请先登录` |
+
+实测脚本：[`scripts/live_zuoyejingling.py`](../../scripts/live_zuoyejingling.py)。登录 Cookie 通过 `--cookie` 传入（抓包获取，勿提交）。
