@@ -19,6 +19,7 @@ import base64
 import gzip
 import io
 import json
+import re
 import secrets
 import string
 import sys
@@ -154,6 +155,23 @@ def search(session: dict, image: bytes) -> dict:
     return reply
 
 
+def parse_layers(value):
+    """递归解析 JSON 字符串层（服务端会嵌套 JSON 字符串）。"""
+    if isinstance(value, str):
+        s = value.strip()
+        if s[:1] in ("{", "["):
+            try:
+                return parse_layers(json.loads(s))
+            except json.JSONDecodeError:
+                return value
+        return value
+    if isinstance(value, list):
+        return [parse_layers(v) for v in value]
+    if isinstance(value, dict):
+        return {k: parse_layers(v) for k, v in value.items()}
+    return value
+
+
 def decrypt_answers(reply: dict, session: dict) -> dict:
     data = reply.get("data", {})
     answers = data.get("answers", {})
@@ -171,17 +189,47 @@ def decrypt_answers(reply: dict, session: dict) -> dict:
         raw = wt.rc4(base64.b64decode(raw), key)
         if gz:
             raw = gzip.decompress(raw)
-        pages.append(json.loads(raw.decode("utf-8", "replace")))
+        pages.append(parse_layers(json.loads(raw.decode("utf-8", "replace"))))
     common_raw = wt.rc4(base64.b64decode(answers.get("commonPageInfo", "")), key)
     if gz:
         common_raw = gzip.decompress(common_raw)
     return {"mainPageInfo": pages,
-            "commonPageInfo": json.loads(common_raw.decode("utf-8", "replace"))}
+            "commonPageInfo": parse_layers(json.loads(common_raw.decode("utf-8", "replace")))}
+
+
+def collect_texts(node, inside=False):
+    """从解密后的 mainPageInfo 里粗提答案文本（去 HTML 标签）。"""
+    out = []
+
+    def walk(x, inside_flag=False):
+        if isinstance(x, dict):
+            flag = inside_flag or ("answer_list" in x) or ("answer" in x)
+            for key in ("text", "content"):
+                v = x.get(key)
+                if isinstance(v, str) and flag:
+                    clean = re.sub(r"<[^>]+>", "", v).strip()
+                    if clean:
+                        out.append(clean)
+            for v in x.values():
+                walk(v, flag)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v, inside_flag)
+
+    walk(node, inside)
+    seen, res = set(), []
+    for s in out:
+        if s not in seen:
+            seen.add(s)
+            res.append(s)
+    return res
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="作业帮实测脚本")
     ap.add_argument("--image", help="待搜题图片（缺省生成 1+1=? 测试图）")
+    ap.add_argument("--out", help="把搜题原始结果与解密结果写入 JSON")
+    ap.add_argument("--grade", type=int, default=0, help="年级（gradeId）")
     ap.add_argument("--no-search", action="store_true")
     ap.add_argument("--send-sms", action="store_true")
     ap.add_argument("--phone")
@@ -207,6 +255,7 @@ def main() -> int:
         print("[2] 单题搜题（E-ZYB-02）...")
         try:
             image = Path(args.image).read_bytes() if args.image else make_test_image()
+            image = wt.prepare_image(image)  # EXIF 方向 + 1440 降采样 + JPEG90；几何校正交给服务端
             reply = search(session, image)
             if reply.get("errNo") != 0:
                 print(f"    ❌ errNo={reply.get('errNo')} {reply.get('errstr')}")
@@ -218,6 +267,14 @@ def main() -> int:
                 try:
                     dec = decrypt_answers(reply, session)
                     print(f"    ✅ 解密 mainPageInfo={len(dec.get('mainPageInfo', []))} 页")
+                    texts = collect_texts(dec.get("mainPageInfo"))
+                    for i, text in enumerate(texts[:4], 1):
+                        print(f"    [{i}] {text[:120]}")
+                    if args.out:
+                        Path(args.out).write_text(json.dumps(
+                            {"raw": reply, "decoded": dec, "texts": texts},
+                            ensure_ascii=False, indent=2))
+                        print(f"    结果已写入 {args.out}")
                 except Exception as exc:
                     print(f"    ⚠️ 解密失败：{exc}")
         except Exception as exc:
