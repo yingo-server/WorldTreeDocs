@@ -57,6 +57,21 @@ python3 scripts/live_zuoyebang.py --no-search --session /tmp/zyb_session.json
 python3 scripts/live_zuoyebang.py --no-search --phone 18674211622 --code 1234 --session /tmp/zyb_session.json
 ```
 
+### 单题搜题（聚合）
+
+```bash
+python3 scripts/single_search.py                            # 默认 1+1=? 测试图
+python3 scripts/single_search.py --image question.jpg --out result.json
+python3 scripts/single_search.py --products zuoyebang       # 只问作业帮
+python3 scripts/single_search.py --products kuaidui         # 只问快对
+```
+
+- 同一张图先做本地预处理（EXIF 方向 + 最长边 1440 + JPEG90），再分别走：
+  作业帮 `antispam → /search/submit/single`；快对 `antispam → /picsearch/submit/singlesearch`。
+- 输出统一结构：`{image:{sha256, rawBytes, preparedBytes}, results:[{product, ok, subject, count, picture, answerTexts}]}`。
+- 2026-12-30 实测：作业帮 ✅ 数学 / count=2 / `1. $1+1=2$`、版式版；快对 ✅ 数学 / count=2 /
+  `1. $1+1=2$` + 一条「登录提醒」（快对匿名只放 1 条真实结果，正式答案需 KDUSS）。
+
 ### 作业精灵
 
 ```bash
@@ -80,6 +95,7 @@ python3 scripts/live_zuoyejingling.py --cookie 'WrQz_f8d5_saltkey=…; WrQz_f8d5
 | `live_zuoyebang.py` | 握手 ✅、搜题 ✅（数学 / 2 条 / 解密 2 页）、手机号状态 ✅、短信登录 ✅（ZYBUSS 64）、续期 ✅、用户信息 ✅、存档复用 ✅ |
 | `live_kuaidui.py` | 初始化 ✅；`booksearch` ❌ `errNo 18`（上游 0.4.0 穷举确认服务端失效，非缺参数）；`downloadanswer` 匿名 ✅ 0–18 页共 19 页、19 之后 `errNo 1`；带 KDUSS ⚠️ `errNo 909017`；存档复用 + 会话校验 ✅；短信发送曾触发 `21028 发送频率过快` |
 | `live_zuoyejingling.py` | 书目详情 ✅、分组搜索 ✅（11 组）、书名搜索 / 答案 ⚠️ `code=1 请先登录` |
+| `single_search.py` | 作业帮 ✅（数学 / 2 条 / 解密出答案）、快对 ✅（数学 / 2 条 / 含登录提醒） |
 
 ## 注意
 
