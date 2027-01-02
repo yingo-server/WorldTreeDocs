@@ -312,6 +312,33 @@ curl -X POST 'https://pluto.zuoyebang.com/pluto/app/antispam' \
 | `5110` | `lack time param: _t_` | 缺 `_t_` |
 | `5103` | `user params lack sign key words` | 缺 `sign` |
 
+**图片预处理：本地做什么、服务端做什么**
+
+| 步骤 | 本地（客户端） | 证据 |
+|---|---|---|
+| EXIF 方向校正 | ✅ 8 种 orientation 全处理（相册先旋转再采样；拍照先采样再旋转） | `Folio SearchImageProcessor.kt:30-90, 120-140` |
+| 缩放 | ✅ 最长边按 1440 目标取 `inSampleSize` 降采样 | `:95-101` |
+| 压缩 | ✅ JPEG quality 90（相册路径先 JPEG100 再采样） | `:30-80` |
+| 裁切 / 透视 / 去倾斜 | ❌ 客户端不做（注释 “without extra crops”，代码无变换） | `:10-16` |
+| 几何校正 | ✅ 由服务端按 `imgCorrection=2` 处理 | `ZybProtocol.kt:60` |
+| 体积上报 | `metric={"imageSize":<压缩后字节数>}` | `ZybProtocol.kt:68` |
+
+因此“扁平化/工整化”不在客户端发生：客户端只负责方向、缩放与压缩，校正参数随请求交给服务端。
+`data.picture.url` 回传的是上传原图（实测尺寸 640×240 与原图一致，无可见变换）。
+
+**答案提取**（本仓库脚本 `collect_texts`）：解密后 `mainPageInfo` 是**嵌套 JSON 字符串数组**
+（`[ [{...}] ]`），先递归 `json.loads` 再取 `answer_list[].text_list[].unit_list[].text`，
+去掉 HTML 标签；同时保留 `commonPageInfo`。
+
+**实测样本**（2026-12-30，1+1=? 图）
+
+| 项 | 值 |
+|---|---|
+| 学科 / 条数 | `数学` / `2` |
+| 解密文本 | `1. $1+1=2$`；`1. $\displaylines{1+1=2 …}$`；另含一条 `【登录提醒】…` |
+| `picture.url` | `https://image10-zyb.cdnjtzy.com/zyb10_<32hex>.jpg` |
+| 超时/软错 | `errNo 18` 可重试；脚本对 `errNo != 0` 原样打印 |
+
 **备注**：本地 HTTP 封装见 `frs0n/zyb-search-api src/zyb_search_api/api.py`（`/v1/search`、
 `/healthz`、`/openapi.json`；请求体上限 15 MiB、图片解码上限 12 MiB）。
 
@@ -524,6 +551,7 @@ curl -X POST 'https://pluto.zuoyebang.com/pluto/app/antispam' \
 
 | 日期 | 项 | 结果 |
 |---|---|---|
+| 2026-12-30 | 14.53.0 单题搜题（生成 1+1=? 图，经本地 EXIF/1440/JPEG90 预处理） | ✅ `subject=数学`、`count=2`、解密出 `1. $1+1=2$` 与 `displaylines` 版式；`picture.url` 尺寸与原图一致 |
 | 2026-12-30 | 14.47.2 短信登录全链路：E-ZYB-05 → 06 → 07 → 08 → 09（手机号 `18674211622`） | ✅ 手机号状态 `errNo=0`；短信到达；`ZYBUSS` len 64；续期 `errNo=0`；用户信息 `errNo=0`（`user/medalList/vip/schoolStatus/vipStatus/…`） |
 | 2026-12-30 | 登录存档复用（`--session`） | ✅ 直接读 `ZYBUSS` 后复验续期 + 用户信息，无需重发短信 |
 | 2026-12-27 | 14.53.0 单题搜题（E-ZYB-01 + E-ZYB-02），样本 `samples/test-question.jpg` | ✅ `errNo=0`，数学，2 条匹配，答案 `1+1=2` |
