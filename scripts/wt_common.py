@@ -195,6 +195,29 @@ def rc4(data: bytes, key) -> bytes:
     return bytes(out)
 
 
+# ---------------------------------------------------------------- 图片预处理
+
+def prepare_image(data: bytes, max_side: int = 1440, quality: int = 90) -> bytes:
+    """按官方客户端行为做最小本地预处理：EXIF 方向校正 + 最长边降采样 + JPEG(q=90)。
+
+    不做裁切 / 透视 / 去倾斜（官方客户端同样不做，几何校正交给服务端）。
+    缺少 Pillow 时原样返回。
+    """
+    try:
+        from PIL import Image, ImageOps
+        import io
+    except ImportError:
+        return data
+    img = Image.open(io.BytesIO(data))
+    img = ImageOps.exif_transpose(img)
+    if img.mode != "RGB":
+        img = img.convert("RGB")
+    img.thumbnail((max_side, max_side))
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=quality)
+    return out.getvalue()
+
+
 # ---------------------------------------------------------------- SMS inbox
 
 def fetch_inbox(url: str, user: str, password: str, timeout: int = 15) -> str:
