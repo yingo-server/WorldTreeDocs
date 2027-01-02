@@ -25,7 +25,7 @@
 |---|---|---|---|---|
 | [E-KD-01](#e-kd-01-antispam-应用初始化) | POST | `www.kuaiduizuoye.com/napi/user/antispam` | 无 | ✅ 实测 2026-12-27 |
 | [E-KD-02](#e-kd-02-书籍答案booksearch) | POST | `www.kuaiduizuoye.com/search/submit/booksearch` | CUID（+KDUSS） | ❌ 失效（2026-12-27/30 恒 `errNo 18`；上游 0.4.0 穷举参数同样 18） |
-| [E-KD-03](#e-kd-03-单题拍照搜题) | POST | `www.kuaiduizuoye.com/picsearch/submit/singlesearch` | CUID（+KDUSS） | 🧩 源码 |
+| [E-KD-03](#e-kd-03-单题拍照搜题) | POST | `www.kuaiduizuoye.com/picsearch/submit/singlesearch` | CUID（+KDUSS） | ✅ 实测 2026-12-30（匿名返回真实答案 + 登录提醒） |
 | [E-KD-04](#e-kd-04-大学版单题搜题) | POST | `www.kuaiduizuoye.com/kdtools/collegesearch/singlesearch` | CUID（+KDUSS） | 🧩 源码 |
 | [E-KD-05](#e-kd-05-发送短信验证码) | POST | `passport.kuaiduizuoye.com/session/submit/tokengettokenv2` | CUID | ✅ 实测 2026-12-30 |
 | [E-KD-06](#e-kd-06-短信验证码登录) | POST | `www.kuaiduizuoye.com/session/submit/tokenloginv2` | CUID | ✅ 实测 2026-12-30 |
@@ -367,37 +367,75 @@ answerList[] / pageList[] / answerListTotal`，`data` 字符串先 `Base64→RC4
 | 方法 | `POST` |
 | URL | `https://www.kuaiduizuoye.com/picsearch/submit/singlesearch` |
 | App / 版本 | 6.98.0（`vc=1690`） |
-| 鉴权 | `Cookie: cuid=<CUID>[; KDUSS=<session>]` |
+| 鉴权 | `Cookie: cuid=<CUID>`（匿名可调；正式答案需登录，见「匿名行为」） |
 | 签名 | SIGN-KD-698 |
-| Content-Type | `multipart/form-data; boundary=<30-40 位 [A-Za-z0-9_-]>` |
-| 状态 | 🧩 源码（`transport.py:56-135`），未验收 |
+| Content-Type | `multipart/form-data; boundary=<随机>` |
+| 状态 | ✅ 实测（2026-12-30：1+1=? → 数学 / count=2 / 解密出答案文本） |
 
 **multipart 字段**
 
 | 名称 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `image` | binary | 是 | 原始图片字节；`filename="image"`，`Content-Type: application/octet-stream` |
-| `picMD5` | string | 是 | 图片 MD5，**大写 hex** |
+| `image` | binary | 是 | 图片字节；`filename="image"`，`Content-Type: application/octet-stream`，`Content-Transfer-Encoding: binary` |
+| `picMD5` | string | 是 | 图片 MD5，**大写 hex**（预处理后的图） |
 | `shumei` | string | 否 | 数美设备指纹，默认空串 |
-| `ref` | int | 是 | 来源编号 |
-| `referer` | int | 是 | 来源编号 |
-| `grade` | int | 是 | 年级 |
+| `ref` | int | 是 | 来源编号（示例 `2`） |
+| `referer` | int | 是 | 来源编号（示例 `0`） |
+| `grade` | int | 是 | 年级（默认 `0`） |
 | `abtest` | string | 否 | 实验参数，默认空 |
 | `from` | string | 是 | `home`→`homePage`、`overScreen`、`historyResult`，其他→`otherPage` |
 | `pageExtraInfo` | string | 否 | 默认空 |
 | `isStudentMode` | int | 是 | 固定 `1` |
-| 公共参数 | string | 是 | §1.1，**排除** `imei/imsi/oaid` 类字段 |
-| `sign` | string | 是 | SIGN-KD-698；作为表单字段原样发送（内部含 `&`） |
+| 公共参数 | string | 是 | §1.1（排除 `imei/imsi/oaid` 类字段） |
+| `sign` | string | 是 | 签名核心值（32 hex） |
+| `_t_` / `kakorrhaphiophobia` | string | 是 | 顶层独立字段（`sign` 内部再带一份） |
 
-**构造规则**（与 `booksearch` 的差异）
-- 先拼 `&<k>=<java_encode(v)>…&sign=<sign>` 的查询串，再 `parse_qsl` 还原成 multipart 文本字段；
-  **最终 URL 不带 query**；
-- 签名输入是排序前的**原始值**（`k=v` 字符串元组），不是 URL 编码后的值；
-- 请求头 `Content-Transfer-Encoding` 文本字段为 `8bit`，图片为 `binary`。
+**构造规则**
+1. 本地对图片做最小预处理：EXIF 方向校正 → 最长边降采样到 1440 → JPEG quality 90；
+   **不做裁切/去倾斜**（`wt_common.prepare_image`）。
+2. 计算 `picMD5 = md5(预处理后的 image).upper()`。
+3. 业务字段 + 公共参数 + `nt=wifi` 组成 `k=v` 列表 → SIGN-KD-698 → `sign core`、`_t_`、`kakorrhaphiophobia`。
+4. multipart 顺序：`image` 文件字段在前，其余文本字段在后（文本字段 `Content-Transfer-Encoding: 8bit`）。
+5. 请求带 `Cookie: cuid=<CUID>`；URL 不带 query。
 
-**响应**：`errNo=0` 后取 `data`，按 §2.5 `decode_single_result` 解 `answers`。
-证据：`kuaidui/transport.py:56-135`、`kuaidui/codec.py:54-89`。README 明确标注「单题结果匹配正确性
-没有通过验收」（`README.md:122-124`）。
+**响应字段**（`errNo=0` 的 `data`）
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `sid` | string | 搜索会话 ID |
+| `direct` | int | 是否直出 |
+| `searchInfo.subjectId` / `subjectName` | int / string | 学科，例 `2 / 数学` |
+| `picture.url` / `thumbnail` / `pid` / `width` / `height` | string/int | 回传的原图地址与尺寸 |
+| `rotateAngle` | int | 服务端给出的旋转角（样本 `0`） |
+| `validatedInfo` | object | `{appId, hitValidate, validateRule}`（样本 `scancode / 1 / "2"`） |
+| `extInfo` | object | 例 `{englishBookTranslate:0, source:"k12"}` |
+| `answers.count` | int | 匹配条数 |
+| `answers.encryption` / `gzip` | int | 加密 / 压缩标志 |
+| `answers.tids[]` | array | 每条结果的子 key（RC4 密文） |
+| `answers.mainPageInfo[]` | array | 每条结果的正文 JSON 字符串，按 §2.5 两层解密 |
+
+**解密**（`decode_single`，对应 §2.5）
+- `encryption==1`：`tids[i]` → Base64 → RC4(基础 key) 得子 key；`mainPageInfo[i]` → Base64 → RC4(子 key) → 再 Base64 → RC4(基础 key)；`gzip==1` 再解压。
+- `encode==1`：只做 Base64（+gzip），不做 RC4。
+
+**实测样本**（2026-12-30，图片 `1 + 1 = ?`）
+
+| 项 | 值 |
+|---|---|
+| `searchInfo.subjectName` | `数学` |
+| `answers.count` | `2` |
+| `picture.url` | `https://img10.cdnjtzy.com/zyb10_<32hex>.jpg` |
+| `rotateAngle` | `0` |
+| 解密后的文本 | `1. $1+1=2$`；另一条为 `【登录提醒】…非正式题目` |
+
+**匿名行为**：匿名可完成握手、签名、搜题、解密；样本 `count=2` 里只有 1 条真实结果，
+另 1 条是「请先在个人中心登录」提示，正式答案需带 `KDUSS`。脚本会标出登录提醒。
+
+**错误码**：`5110 lack time param: _t_`（顶层少了 `_t_` 时实测）；`5103` 缺签名；`6` token 失效。
+
+**备注**：页面级「旋转/摆正」不在客户端做；`wt_common.prepare_image` 只做 EXIF + 降采样 + 压缩。
+证据：`preauthn1/kuaidui-books kuaidui/transport.py:56-135`、`kuaidui/codec.py:54-89`、本仓库 2026-12-30 实测。
+
 
 ---
 
@@ -680,6 +718,7 @@ url = rc4(base64.b64decode(imageUrl), key).decode("utf-8")
 |---|---|---|
 | 2026-12-30 | 短信登录（`18674211622`）→ `kduss`（len 64）→ 会话校验 `E-KD-07` | ✅ `check_session=True`；存档复用后同样通过 |
 | 2026-12-30 | 6.98.0 `booksearch`（E-KD-02，**带 KDUSS**） | ❌ 仍 `errNo 18`（`网络悲剧啦，再努力试试～`），与是否登录无关 |
+| 2026-12-30 | 6.98.0 单题搜题（E-KD-03，匿名，1+1=? 图） | ✅ `subject=数学`、`count=2`、`rotateAngle=0`；解密文本含 `1. $1+1=2$`，另一条为登录提醒 |
 | 2026-12-30 | 6.98.0 `downloadanswer`（E-KD-08，匿名） | ✅ 页 0–18 全部返回 CDN 直链；页数探测 19；`page 19 → errNo 1` |
 | 2026-12-30 | 6.98.0 `downloadanswer`（带 KDUSS） | ⚠️ `errNo 909017 您没有权益，无法下载`（登录态账号无权益；匿名正常） |
 | 2026-12-30 | 上游 v0.4.0（commit `6dc7678`）复跑 | ✅ 网页元信息 `name=2026年湘教考苑…`、`answerCount=18`；`downloadanswer` 页 0 直链；页数 19 |
