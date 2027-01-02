@@ -154,6 +154,95 @@ def check_session(session: dict, kduss: str) -> bool:
     return bool(data.get("uid") or data.get("userId"))
 
 
+def single_search(session: dict, image: bytes, *, grade: int = 0, ref: int = 2,
+                  referer: int = 0, source: str = "home") -> dict:
+    """快对单题拍照搜题（E-KD-03）：multipart，图片字段 image，签名为普通参数签名。"""
+    from_map = {"home": "homePage", "overScreen": "overScreen",
+                "historyResult": "historyResult", "history_result_again": "historyResult"}
+    values = {
+        "picMD5": wt.md5h(image).upper(), "shumei": "", "ref": str(ref),
+        "pageExtraInfo": "", "referer": str(referer), "isStudentMode": "1",
+        "grade": str(grade), "from": from_map.get(source, "otherPage"), "abtest": "",
+    }
+    for k, v in session["common"].items():
+        if k not in ("sign", "nt", "_t_", "kakorrhaphiophobia") and k not in values:
+            values[k] = v
+    values["nt"] = "wifi"
+    secs = int(time.time())
+    signed = wt.request_sign([k + "=" + v for k, v in values.items()], session["token"],
+                             secs, session["kakor"])
+    parts = signed.split("&")
+    fields = list(values.items()) + [("sign", parts[0])]
+    fields += [tuple(part.split("=", 1)) for part in parts[1:]]
+    boundary = "----wt-kd-" + uuid.uuid4().hex
+    body = bytearray()
+    body += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"image\"\r\n"
+             "Content-Type: application/octet-stream\r\nContent-Transfer-Encoding: binary\r\n\r\n").encode()
+    body += image + b"\r\n"
+    for k, v in fields:
+        body += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n"
+                 "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n").encode()
+        body += v.encode("utf-8") + b"\r\n"
+    body += f"--{boundary}--\r\n".encode()
+    conn = http.client.HTTPSConnection("www.kuaiduizuoye.com", timeout=45,
+                                       context=ssl.create_default_context())
+    try:
+        conn.request("POST", "/picsearch/submit/singlesearch", body=bytes(body), headers={
+            "User-Agent": UA, "Cookie": "cuid=" + wt.java_encode(values["cuid"]),
+            "Content-Type": "multipart/form-data; boundary=" + boundary,
+            "Accept-Encoding": "identity", "X-Wap-Proxy-Cookie": "none",
+        })
+        resp = conn.getresponse()
+        raw = resp.read(4_000_001)
+        if resp.status != 200:
+            raise RuntimeError(f"HTTP {resp.status}")
+        envelope = json.loads(raw.decode("utf-8"))
+    finally:
+        conn.close()
+    code = envelope.get("errNo", envelope.get("errno", -1))
+    if code != 0:
+        raise RuntimeError(f"errNo={code} {envelope.get('errstr', '')}")
+    return envelope.get("data") or {}
+
+
+def decode_single(data: dict, key: str) -> dict:
+    """按 6.98.0 规则解 answers：tids/mainPageInfo 两层 RC4 + 可选 gzip。"""
+    answers = data.get("answers") or {}
+    gz = answers.get("gzip") == 1
+
+    def field(text, k=None):
+        if not text:
+            return ""
+        try:
+            raw = base64.b64decode(text + "=" * (-len(text) % 4))
+        except Exception:
+            return text
+        if k:
+            raw = wt.rc4(raw, k)
+        if gz:
+            try:
+                raw = gzip.decompress(raw)
+            except OSError:
+                pass
+        return raw.decode("utf-8", "replace")
+
+    if data.get("encode") == 1:
+        answers["tids"] = [field(t) for t in answers.get("tids", [])]
+        answers["mainPageInfo"] = [field(p) for p in answers.get("mainPageInfo", [])]
+    elif answers.get("encryption") == 1:
+        tids = [field(t, key) for t in answers.get("tids", [])]
+        pages = []
+        for i, p in enumerate(answers.get("mainPageInfo", [])):
+            sub = tids[i] if i < len(tids) else ""
+            pages.append(field(field(p, sub), key))
+        answers["tids"] = tids
+        answers["mainPageInfo"] = pages
+    else:
+        answers["tids"] = [field(t, key) for t in answers.get("tids", [])]
+        answers["mainPageInfo"] = [field(p, key) for p in answers.get("mainPageInfo", [])]
+    return answers
+
+
 def book_search(session: dict, kduss: str | None, book_id: str) -> dict:
     key = wt.rc4_key(VC, session["token"])
     order = ["bookId", "ticket", "randStr", "isXposed", "isEmulator",
@@ -196,6 +285,9 @@ def main() -> int:
     ap.add_argument("--book", help="书籍 32 位 hex（booksearch 实测）")
     ap.add_argument("--page", type=int, help="整本答案页码（0 基，走 /kdtools/book/downloadanswer）")
     ap.add_argument("--count", action="store_true", help="探测整本答案页数")
+    ap.add_argument("--search-image", help="单题搜题图片路径（E-KD-03）")
+    ap.add_argument("--grade", type=int, default=0, help="年级（单题/书籍）")
+    ap.add_argument("--out", help="把单题搜题原始结果写入 JSON")
     args = ap.parse_args()
 
     ok = True
@@ -280,6 +372,26 @@ def main() -> int:
                 print(f"    ✅ data={str(data)[:120]}")
         except Exception as exc:
             print(f"    ⚠️ {exc}")
+
+    if args.search_image:
+        print("[9] 单题搜题（E-KD-03）...")
+        try:
+            raw = wt.prepare_image(Path(args.search_image).read_bytes())
+            data = single_search(session, raw, grade=args.grade)
+            info = data.get("searchInfo") or {}
+            pic = data.get("picture") or {}
+            answers = decode_single(data, wt.rc4_key(VC, session["token"]))
+            print(f"    ✅ subject={info.get('subjectName')} count={answers.get('count')} "
+                  f"rotateAngle={data.get('rotateAngle')} picture={pic.get('url', '')[:80]}")
+            for i, page in enumerate(answers.get("mainPageInfo", [])[:3]):
+                print(f"    result[{i}] len={len(str(page))} head={str(page)[:100]}")
+            if args.out:
+                Path(args.out).write_text(json.dumps({"raw": data, "decoded": answers},
+                                                     ensure_ascii=False, indent=2))
+                print(f"    原始结果已写入 {args.out}")
+        except Exception as exc:
+            print(f"    ❌ {exc}")
+            ok = False
 
     if args.book and args.page is not None:
         print(f"[7] 整本答案第 {args.page} 页（E-KD-08）...")
