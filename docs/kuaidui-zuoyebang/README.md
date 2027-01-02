@@ -11,6 +11,7 @@
 | [02-zuoyebang.md](02-zuoyebang.md) | 作业帮 14.53.0（主）/ 14.47.2 / 14.21.0：公共参数、请求头、握手、签名、响应解密、12 个端点卡片、错误码 |
 | [03-signatures.md](03-signatures.md) | 算法登记表、6 个签名块、变体 DES 与 wire 编码、RC4 密钥派生、固定向量、排错清单 |
 | [04-sources.md](04-sources.md) | 5 个上游仓库的最后提交、关键文件行号、引用边界、本仓库 2026-12-27 自测记录 |
+| [`scripts/single_search.py`](../../scripts/single_search.py) | 单题搜题聚合：同一张图问作业帮 + 快对，输出统一 JSON |
 | [`scripts/live_kuaidui.py`](../../scripts/live_kuaidui.py) | 快对实测：初始化、短信登录、会话校验、书籍答案（支持登录存档复用） |
 | [`scripts/live_zuoyebang.py`](../../scripts/live_zuoyebang.py) | 作业帮实测：握手、搜题、短信登录、续期、用户信息（支持登录存档复用） |
 | [`scripts/README.md`](../../scripts/README.md) | 三个实测脚本的用法与 2026-12-30 结果 |
@@ -27,7 +28,7 @@
 | 签名公式 | 相同：`H("8&%d*["+H(token)+"]@"+B64(sort(join(k=v))))` | 同左 |
 | RC4 基础密钥 | `CRYPTO-KD-RC4KEY`（`vc=1690`） | `CRYPTO-ZYB-KEY`（`vc=2810`） |
 | 证书 MD5 | `2fb53de6d38eff7109f19d68e047123b` | `0f3c509eef614432e414ce9d37f00c80` |
-| 2026-12-27 状态 | 握手 ✅；`booksearch` 匿名 ⚠️ `errNo 18` | 握手 + 搜题 ✅ |
+| 2026-12-30 状态 | 握手 ✅、单题搜题 ✅（匿名 1 条真实 + 登录提醒）、整本答案 ✅；`booksearch` ❌ | 握手 + 单题搜题 ✅、登录链 ✅ |
 
 ## 快速开始
 
